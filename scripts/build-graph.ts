@@ -228,6 +228,10 @@ function parseArea(filePath: string, file: string): { meta: AreaMeta; rooms: Roo
   return { meta, rooms };
 }
 
+// Areas players get no map of: Limbo (system rooms) and the Mausoleum (per-player instance).
+// A list, not every hidden area: Thera overland is hidden too and keeps its map.
+const NO_MAP = new Set(['limbo', 'mausoleum']);
+
 function main() {
   if (!fs.existsSync(AREAS_DIR)) {
     console.error(`AREAS_DIR not found: ${AREAS_DIR}`);
@@ -300,6 +304,13 @@ function main() {
   const hintRows: HintReportRow[] = [];
   for (const { meta, rooms } of parsed) {
     if (rooms.length === 0) continue;
+    // No map at all for these: the client shows its "no map" notice instead. They stay in
+    // index.json so exits from other zones still name them. OUT_DIR is never wiped, so drop
+    // any copy an earlier build left, or the web root rsync would keep serving it.
+    if (NO_MAP.has(meta.file)) {
+      fs.rmSync(path.join(OUT_DIR, `area-${meta.file}.json`), { force: true });
+      continue;
+    }
     // Areas with hints are laid out TWICE and the better run wins. Hints are a human's
     // guess about a graph no algorithm reads perfectly; the build measures the guess
     // instead of trusting it, so a stale hint file degrades to "slightly slower build".
